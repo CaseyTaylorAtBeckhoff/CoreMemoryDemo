@@ -1,0 +1,29 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.18">
+  <POU Name="MAIN" Id="{de656a95-6e80-4d9b-a844-b98d068820c2}" SpecialFunc="None">
+    <Declaration><![CDATA[PROGRAM MAIN
+VAR
+    fbMemAllocator : FB_RandomMemAllocator;
+
+    // Profiler from Tc2_Utilities - measures execution time in nanoseconds
+    fbProfiler     : PROFILER;
+    
+    // Loop control variable - can be adjusted at runtime
+    nLoopCount : INT := 100;
+    nIndex : INT;
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[fbProfiler(START := TRUE, RESET := FALSE);
+
+// Loop fbMemAllocator nLoopCount times (default 100, variable based)
+FOR nIndex := 0 TO nLoopCount - 1 DO
+    fbMemAllocator();
+END_FOR;
+
+// --- Stop profiler measurement - falling edge captures result --
+fbProfiler(START := FALSE, RESET := FALSE);
+]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

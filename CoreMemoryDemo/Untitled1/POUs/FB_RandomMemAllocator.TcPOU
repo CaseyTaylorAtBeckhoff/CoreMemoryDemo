@@ -1,0 +1,68 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.18">
+  <POU Name="FB_RandomMemAllocator" Id="{5930a479-bf28-474f-acc1-a234d3130624}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_RandomMemAllocator
+VAR CONSTANT
+    cMAX_ALLOC : UDINT := 200;     // Number of allocation slots - change to resize arrays
+END_VAR
+VAR
+    cMAX_SIZE  : UDINT := 1000; // 100 KB maximum allocation size in bytes
+    cMIN_SIZE  : UDINT := 64;     // Minimum allocation size in bytes
+    // Dynamic memory manager (Tc3_DynamicMemory)
+    fbMemManager   : FB_DynMem_Manager2;
+
+    // Allocation slot array - upper bound must match cMAX_ALLOC - 1
+    aEntries       : ARRAY[0..199] OF PVOID;
+
+
+    // Index of the slot currently being processed (0 .. cMAX_ALLOC-1)
+    nCurrentIdx    : UDINT := 0;
+
+    // LCG pseudo-random number generator seed
+    nRandSeed      : UDINT := 12345;
+
+    // Random size computed for the current allocation attempt
+    nRandSize      : UDINT;
+
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[IF aEntries[nCurrentIdx] <> 0 THEN
+	// Slot is occupied (array looping) - free it first
+	fbMemManager.Free2(aEntries[nCurrentIdx]);
+END_IF
+
+// LCG pseudo-random: next value in [cMIN_SIZE .. cMAX_SIZE]
+nRandSeed := nRandSeed * 1664525 + 1013904223;
+nRandSize := cMIN_SIZE + (nRandSeed MOD (cMAX_SIZE - cMIN_SIZE + 1));
+// --- Start profiler measurement --------------------------------
+aEntries[nCurrentIdx] := fbMemManager.Alloc(nRandSize, FALSE);
+
+ nCurrentIdx := nCurrentIdx + 1;
+
+IF nCurrentIdx >= cMAX_ALLOC THEN
+	nCurrentIdx := 0;    // Wrap to beginning
+END_IF
+
+]]></ST>
+    </Implementation>
+    <Method Name="FB_Exit" Id="{eebe22bc-9c57-4d5c-a4dd-334f33614e29}">
+      <Declaration><![CDATA[//FB_Exit must be implemented explicitly. If there is an implementation, then the
+//method is called before the controller removes the code of the function block instance
+//(implicit call). The return value is not evaluated.
+METHOD FB_Exit: BOOL
+VAR_INPUT
+    bInCopyCode: BOOL;  // TRUE: the exit method is called in order to leave the instance which will be copied afterwards (online change).  
+END_VAR
+VAR
+	nIndex: UDINT;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[FOR nIndex := 0 TO cMAX_ALLOC - 1 DO
+	fbMemManager.Free2(aEntries[nIndex]);
+END_FOR;
+]]></ST>
+      </Implementation>
+    </Method>
+  </POU>
+</TcPlcObject>
